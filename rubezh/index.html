@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121619">
+  <meta name="referrer" content="no-referrer">
+  <title>Рубеж — башенная оборона</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand"><span class="brand-mark"><canvas width="15" height="15" data-icon="emblem" aria-hidden="true"></canvas></span>РУБЕЖ</div>
+      <div class="top-actions">
+        <span class="save-indicator" id="save-status" role="status">Автосохранение</span>
+        <button type="button" class="ghost nav-button" id="maps-button">Карты</button>
+        <button type="button" class="ghost help-button" id="help-button" aria-label="Как играть" title="Как играть">?</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell mission">
+    <div class="mission-heading">
+      <div>
+        <div class="map-count" id="map-count"></div>
+        <h1 id="map-name"></h1>
+      </div>
+      <button type="button" class="ghost restart-button" id="restart-button">↺ <span>Переиграть</span></button>
+    </div>
+
+    <div class="game-layout">
+      <section class="battlefield" aria-label="Поле боя">
+        <div class="hud">
+          <div class="stat"><span class="mini-icon heart" aria-hidden="true"></span>
+            <div><span class="stat-label">База</span><strong id="health"></strong></div>
+          </div>
+          <div class="stat"><span class="mini-icon coin" aria-hidden="true"></span>
+            <div><span class="stat-label">Золото</span><strong id="gold"></strong></div>
+          </div>
+          <div class="stat wave-stat"><span class="mini-icon flag" aria-hidden="true"></span>
+            <div><span class="stat-label">Волна</span><strong id="wave"></strong></div>
+          </div>
+          <button type="button" class="ghost speed" id="speed-button" aria-label="Скорость боя, 1×">1×</button>
+        </div>
+
+        <div class="map-frame">
+          <div class="board" id="board">
+            <canvas id="map" width="336" height="240" aria-label="Пиксельная карта. Враги идут слева к базе"></canvas>
+            <div class="pad-layer" id="pads" aria-label="Площадки для башен"></div>
+          </div>
+          <div class="map-key" aria-hidden="true"><span><i class="key-entry"></i>Вход</span><span><i class="key-pad"></i>Площадка</span><span><i class="key-base"></i>База</span></div>
+        </div>
+
+        <div class="battle-controls">
+          <div class="battle-feedback">
+            <strong id="battle-title"></strong>
+            <p id="battle-note" role="status"></p>
+          </div>
+          <button type="button" class="launch" id="wave-button"></button>
+        </div>
+      </section>
+
+      <aside class="command">
+        <section class="panel shop" aria-labelledby="shop-title">
+          <div class="panel-heading"><h2 id="shop-title">Башни</h2><span class="mono shop-hint" id="shop-hint">Выбери башню</span></div>
+          <div id="tower-shop" class="tower-shop"></div>
+          <div id="tower-detail" class="tower-detail" hidden>
+            <div class="detail-heading"><strong id="detail-title"></strong><button type="button" class="clear-selection ghost" id="clear-selection" aria-label="Снять выделение">×</button></div>
+            <p id="tower-stats" class="mono"></p>
+            <div class="detail-actions">
+              <button type="button" class="upgrade" id="upgrade-button"></button>
+              <button type="button" class="ghost sell" id="sell-button"></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel forecast" aria-labelledby="forecast-title">
+          <div class="panel-heading"><h2 id="forecast-title">Следующая волна</h2><span class="mono forecast-count" id="forecast-count"></span></div>
+          <div id="wave-forecast" class="wave-forecast"></div>
+          <div class="supply"><span class="mini-icon coin" aria-hidden="true"></span><span>Снабжение за волну</span><strong id="supply-amount"></strong></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="maps-dialog" class="popup" aria-labelledby="maps-title">
+    <div class="dialog-heading"><h2 id="maps-title">Карты кампании</h2><button type="button" class="ghost dialog-close" aria-label="Закрыть">×</button></div>
+    <div id="campaign-list" class="campaign-list"></div>
+  </dialog>
+
+  <dialog id="help-dialog" class="popup" aria-labelledby="help-title">
+    <div class="dialog-heading"><h2 id="help-title">Как играть</h2><button type="button" class="ghost dialog-close" aria-label="Закрыть">×</button></div>
+    <ol class="rules-list">
+      <li>Выбери башню и нажми на площадку с крестом. Башни автоматически целятся во врагов на дороге.</li>
+      <li>Нажми на установленную башню, чтобы увидеть радиус, улучшить её или продать.</li>
+      <li>Бегуны и колоссы устойчивы к мортире. Против тяжёлой брони арбалет слабее. Сочетай башни и ставь мортиры чуть дальше от дороги.</li>
+      <li>Зарабатывай золото за уничтожение врагов. После каждой волны база даёт 8 золота и ещё 1 за каждые 20 в запасе на старте волны, максимум 6 сверху.</li>
+      <li>Пройди все волны с целой базой, чтобы открыть следующую карту. При закрытии игры во время боя волна начнётся заново.</li>
+    </ol>
+    <p class="dialog-note">Пробел — запуск волны или пауза. Клавиши 1–4 — выбор башни.</p>
+  </dialog>
+
+  <dialog id="restart-dialog" class="popup" aria-labelledby="restart-title">
+    <div class="dialog-heading"><h2 id="restart-title">Начать карту заново?</h2><button type="button" class="ghost dialog-close" aria-label="Закрыть">×</button></div>
+    <p class="dialog-note">Текущая попытка сбросится. Открытые карты и рекорды сохранятся.</p>
+    <div class="confirm-actions"><button type="button" class="ghost" id="cancel-restart">Отмена</button><button type="button" class="launch" id="confirm-restart">Начать заново</button></div>
+  </dialog>
+  <div id="toast" class="toast" hidden role="status"></div>
+</body>
+</html>
