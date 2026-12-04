@@ -167,6 +167,12 @@ h2 { font-size: 16px; font-weight: 800; line-height: 1.2; letter-spacing: -.02em
 .campaign-button:disabled { opacity: .58; }
 .campaign-button:not(:disabled):hover { background: #323532; }
 .campaign-button .mono { text-align: right; }
+.doctrine-intro { margin-bottom: 13px; }
+.doctrine-list { display: grid; gap: 8px; }
+.doctrine-card { display: grid; gap: 4px; padding: 12px; text-align: left; background: var(--tile); border: 1px solid #575348; }
+.doctrine-card:hover { background: #302b25; border-color: var(--accent); }
+.doctrine-card strong { color: #f1c978; font-size: 14px; }
+.doctrine-card span { color: var(--muted); font-size: 12px; }
 .rules-list { padding-left: 19px; margin-block: 0 12px; }
 .rules-list li + li { margin-top: 8px; }
 .dialog-note { color: var(--muted); font-size: 13px; }

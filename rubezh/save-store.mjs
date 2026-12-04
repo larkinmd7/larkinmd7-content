@@ -1,4 +1,4 @@
-import { restoreGame } from './game.mjs';
+import { restoreGame } from './game.mjs?v=3';
 
 const CLOUD_KEY = 'rubezh_campaign_v1';
 const CLOUD_LIMIT = 4096;

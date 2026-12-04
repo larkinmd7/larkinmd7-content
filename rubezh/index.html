@@ -8,7 +8,7 @@
   <title>Рубеж — башенная оборона</title>
   <link rel="stylesheet" href="./style.css">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./app.mjs?v=3"></script>
 </head>
 <body>
   <header class="topbar">
@@ -48,10 +48,10 @@
 
         <div class="map-frame">
           <div class="board" id="board">
-            <canvas id="map" width="336" height="240" aria-label="Пиксельная карта. Враги идут слева к базе"></canvas>
+            <canvas id="map" width="336" height="240" aria-label="Пиксельная карта. Враги идут от входов к выходам"></canvas>
             <div class="pad-layer" id="pads" aria-label="Площадки для башен"></div>
           </div>
-          <div class="map-key" aria-hidden="true"><span><i class="key-entry"></i>Вход</span><span><i class="key-pad"></i>Площадка</span><span><i class="key-base"></i>База</span></div>
+          <div class="map-key" aria-hidden="true"><span><i class="key-entry"></i>Вход</span><span><i class="key-pad"></i>Площадка</span><span><i class="key-base"></i>Выход к базе</span></div>
         </div>
 
         <div class="battle-controls">
@@ -91,6 +91,12 @@
     <div id="campaign-list" class="campaign-list"></div>
   </dialog>
 
+  <dialog id="doctrine-dialog" class="popup" aria-labelledby="doctrine-title">
+    <div class="dialog-heading"><h2 id="doctrine-title">Укрепить кампанию</h2></div>
+    <p class="dialog-note doctrine-intro">Выбери одно постоянное улучшение. Оно останется в сохранении и поможет на следующих картах.</p>
+    <div id="doctrine-list" class="doctrine-list"></div>
+  </dialog>
+
   <dialog id="help-dialog" class="popup" aria-labelledby="help-title">
     <div class="dialog-heading"><h2 id="help-title">Как играть</h2><button type="button" class="ghost dialog-close" aria-label="Закрыть">×</button></div>
     <ol class="rules-list">
@@ -99,6 +105,8 @@
       <li>Бегуны и колоссы устойчивы к мортире. Против тяжёлой брони арбалет слабее. Сочетай башни и ставь мортиры чуть дальше от дороги.</li>
       <li>Зарабатывай золото за уничтожение врагов. После каждой волны база даёт 8 золота и ещё 1 за каждые 20 в запасе на старте волны, максимум 6 сверху.</li>
       <li>Пройди все волны с целой базой, чтобы открыть следующую карту. При закрытии игры во время боя волна начнётся заново.</li>
+      <li>После карты выбери постоянную доктрину кампании: склад увеличит стартовый запас, линзы расширят радиус башен, сигнальные костры усилят снабжение.</li>
+      <li>На «Двойном разломе» враги идут с двух сторон. Сигнальщики ускоряют соседние отряды, а Разломщики после гибели оставляют двух разведчиков.</li>
     </ol>
     <p class="dialog-note">Пробел — запуск волны или пауза. Клавиши 1–4 — выбор башни.</p>
   </dialog>

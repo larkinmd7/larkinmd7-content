@@ -1,4 +1,4 @@
-import { COLS, ROWS, ENEMIES, TOWERS, levelOf, towerAt, towerStats } from './game.mjs';
+import { COLS, ROWS, ENEMIES, TOWERS, levelOf, towerAt, towerStats } from './game.mjs?v=3';
 
 const TILE = 24;
 export const WIDTH = COLS * TILE;
@@ -102,8 +102,11 @@ const enemyPalettes = {
   scout: ['#301f24', '#8a4541', ENEMIES.scout.color, '#ffe2a1'],
   runner: ['#392728', '#935a38', ENEMIES.runner.color, '#fff3c6'],
   guard: ['#292434', '#6d577f', ENEMIES.guard.color, '#efe1ff'],
+  commander: ['#24352d', '#4f8565', ENEMIES.commander.color, '#e0ffe7'],
+  splitter: ['#382633', '#8d4868', ENEMIES.splitter.color, '#ffe2f0'],
   boss: ['#35282d', '#a7754a', ENEMIES.boss.color, '#fff1bb'],
 };
+const enemySprites = { commander: 'guard', splitter: 'runner' };
 
 function sprite(ctx, name, x, y, scale = 1, palette = palettes[name]) {
   const rows = sprites[name];
@@ -161,17 +164,27 @@ function drawGround(ctx, level, index) {
       [2, 8.9, 1], [6.2, 5.7, 2], [6.9, 6.4, 1], [6.7, 8.5, 1], [12.8, 8.7, 1]],
     [[1, 6, 2], [1.8, 6.8, 1], [3.5, 5, 2], [7.5, 1.2, 2], [8.6, 1.5, 1], [12, 6.7, 2], [12.7, 7.4, 1]],
     [[1, 2, 2], [1.7, 3.3, 1], [5, 5.3, 2], [5.8, 6.2, 1], [9.2, 1.8, 1], [13, 7, 2], [12.5, 8, 1]],
+    [[1, 4, 2], [2, 5, 1], [12, 1, 2], [11, 4, 1], [7, 3, 2], [6, 7, 1], [2, 9, 1]],
   ][index];
   for (const [x, y, size] of landmarks) {
     sprite(ctx, 'rock', px(x), px(y) + 4, size, colors.rock);
   }
 
-  const roadRects = level.segments.map(({ startX, startY, x, y }) => ({
+  const roadRects = level.paths.flatMap((path) => path.segments.map(({ startX, startY, x, y }) => ({
     x: Math.min(px(startX), px(x)), y: Math.min(px(startY), px(y)),
-    width: Math.abs(px(startX) - px(x)), height: Math.abs(px(startY) - px(y)),
-  }));
-  roadRects[0].x = 0;
-  roadRects[0].width += TILE / 2;
+    width: Math.abs(px(startX) - px(x)), height: Math.abs(px(startY) - px(y)), startX,
+  })));
+  for (const path of level.paths) {
+    const first = roadRects[path.segments.length ? level.paths.slice(0, level.paths.indexOf(path))
+      .reduce((sum, previous) => sum + previous.segments.length, 0) : 0];
+    if (!first) continue;
+    if (path.route[0][0] === 0) {
+      first.x = 0;
+      first.width += TILE / 2;
+    } else if (path.route[0][0] === COLS - 1) {
+      first.width += TILE / 2;
+    }
+  }
   for (const { size, color } of [
     { size: 24, color: colors.grit[4] }, { size: 22, color: colors.road[0] },
     { size: 18, color: colors.road[1] }, { size: 14, color: colors.road[2] },
@@ -204,16 +217,19 @@ function drawGround(ctx, level, index) {
     }
   }
 
-  const [, spawnY] = level.route[0];
-  pixelRect(ctx, '#e2805b', 1, px(spawnY) - 8, 2, 16);
-  pixelRect(ctx, '#f1a565', 4, px(spawnY) - 5, 2, 10);
-  pixelRect(ctx, '#f1a565', 7, px(spawnY) - 2, 2, 4);
+  for (const path of level.paths) {
+    const [entryX, entryY] = path.route[0];
+    const markerX = entryX === 0 ? 1 : WIDTH - 3;
+    pixelRect(ctx, '#e2805b', markerX, px(entryY) - 8, 2, 16);
+    pixelRect(ctx, '#f1a565', markerX + (entryX === 0 ? 3 : -3), px(entryY) - 5, 2, 10);
+    pixelRect(ctx, '#f1a565', markerX + (entryX === 0 ? 6 : -6), px(entryY) - 2, 2, 4);
 
-  const [baseX, baseY] = level.route.at(-1);
-  pixelRect(ctx, '#222725', px(baseX) - 10, px(baseY) - 7, 20, 18);
-  sprite(ctx, 'base', px(baseX), px(baseY) - 3);
-  pixelRect(ctx, '#e1a757', px(baseX), px(baseY) - 13, 1, 6);
-  pixelRect(ctx, '#fb9657', px(baseX) + 1, px(baseY) - 13, 5, 3);
+    const [baseX, baseY] = path.route.at(-1);
+    pixelRect(ctx, '#222725', px(baseX) - 10, px(baseY) - 7, 20, 18);
+    sprite(ctx, 'base', px(baseX), px(baseY) - 3);
+    pixelRect(ctx, '#e1a757', px(baseX), px(baseY) - 13, 1, 6);
+    pixelRect(ctx, '#fb9657', px(baseX) + 1, px(baseY) - 13, 5, 3);
+  }
 }
 
 function drawTower(ctx, tower) {
@@ -242,10 +258,14 @@ function drawEnemy(ctx, enemy, time) {
   const y = px(enemy.y);
   const jump = Math.floor((time + enemy.distance / 3) * 8) % 2;
   const large = enemy.type === 'boss' || enemy.type === 'guard';
+  if (enemy.type === 'commander') {
+    ctx.strokeStyle = '#83c79b55';
+    ctx.strokeRect(Math.round(x - 7), Math.round(y - 7), 14, 14);
+  }
   pixelRect(ctx, '#332827', x - 4, y + 3, 9, 3);
   if (enemy.slow > 0) pixelRect(ctx, '#8bcbdd', x - 4, y + 4, 9, 1);
   const palette = enemy.flash > 0 ? ['#643d40', '#d89071', '#ffb782', '#fff5cf'] : enemyPalettes[enemy.type];
-  sprite(ctx, enemy.type, x, y - 1 - jump, 1, palette);
+  sprite(ctx, enemySprites[enemy.type] ?? enemy.type, x, y - 1 - jump, 1, palette);
   if (enemy.hp < enemy.maxHp || large) {
     const width = enemy.type === 'boss' ? 15 : 9;
     pixelRect(ctx, '#30282a', x - width / 2, y - 10, width, 2);
@@ -291,7 +311,7 @@ function drawEffect(ctx, effect) {
 export function drawIcon(canvas, id) {
   const context = canvas.getContext('2d');
   context.clearRect(0, 0, canvas.width, canvas.height);
-  sprite(context, id, canvas.width / 2, canvas.height / 2, 1, palettes[id] ?? enemyPalettes[id]);
+  sprite(context, enemySprites[id] ?? id, canvas.width / 2, canvas.height / 2, 1, palettes[id] ?? enemyPalettes[id]);
 }
 
 export function createBoard(canvas) {
@@ -310,7 +330,8 @@ export function createBoard(canvas) {
     ctx.drawImage(ground, 0, 0);
     if (selectedPad) {
       const [x, y] = selectedPad;
-      const preview = towerAt(game, x, y) ?? (selectedTower ? { id: selectedTower, level: 1 } : null);
+      const preview = towerAt(game, x, y) ?? (selectedTower
+        ? { id: selectedTower, level: 1, doctrines: game.doctrines } : null);
       if (preview) {
         ctx.beginPath();
         ctx.arc(px(x), px(y), towerStats(preview).range * TILE, 0, Math.PI * 2);

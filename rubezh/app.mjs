@@ -1,10 +1,10 @@
 import {
   COLS, ROWS, TOWERS, ENEMIES, LEVELS, levelOf, towerAt, towerStats, refundValue,
-  newGame, restoreGame, saveGame, resetLevel, isUnlocked, hasTower, supplyBonus,
-  build, upgrade, sell, beginWave, tick,
-} from './game.mjs';
-import { createBoard, drawIcon } from './art.mjs';
-import { createSaveStore } from './save-store.mjs';
+  newGame, restoreGame, saveGame, resetLevel, isUnlocked, hasTower, supplyBonus, DOCTRINES,
+  build, upgrade, sell, beginWave, chooseDoctrine, tick,
+} from './game.mjs?v=3';
+import { createBoard, drawIcon } from './art.mjs?v=3';
+import { createSaveStore } from './save-store.mjs?v=3';
 
 const KEY = 'rubezh.campaign.v1';
 const element = (id) => document.getElementById(id);
@@ -12,7 +12,7 @@ const nodes = Object.fromEntries([
   'map', 'map-count', 'map-name', 'pads', 'health', 'gold', 'wave', 'wave-button', 'battle-title', 'battle-note',
   'speed-button', 'tower-shop', 'shop-hint', 'tower-detail', 'detail-title', 'tower-stats', 'upgrade-button',
   'sell-button', 'save-status', 'forecast-title', 'forecast-count', 'wave-forecast', 'supply-amount',
-  'maps-dialog', 'help-dialog', 'restart-dialog', 'campaign-list', 'toast', 'restart-title', 'confirm-restart',
+  'maps-dialog', 'help-dialog', 'restart-dialog', 'doctrine-dialog', 'doctrine-list', 'campaign-list', 'toast', 'restart-title', 'confirm-restart',
 ].map((id) => [id, element(id)]));
 
 function browserStorage() {
@@ -207,6 +207,11 @@ function openMaps() {
     title.textContent = `${index + 1}. ${level.name}`;
     button.append(title, makeSpan('mono', record ? score : button.disabled ? 'Закрыто' : `${level.waves.length} волн`));
     button.addEventListener('click', () => {
+      if (game.doctrineReward && index !== game.level) {
+        nodes['maps-dialog'].close();
+        showDoctrineDialog();
+        return;
+      }
       nodes['maps-dialog'].close();
       if (index === game.level) return;
       if (game.phase === 'battle' || (game.phase === 'prep' && (game.wave || game.towers.length))) {
@@ -221,7 +226,38 @@ function openMaps() {
   showDialog(nodes['maps-dialog']);
 }
 
+function showDoctrineDialog() {
+  if (!game.doctrineReward) return;
+  nodes['doctrine-list'].replaceChildren(...Object.entries(DOCTRINES)
+    .filter(([id]) => !game.doctrines.includes(id))
+    .map(([id, doctrine]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'doctrine-card';
+      const title = document.createElement('strong');
+      title.textContent = doctrine.name;
+      const description = document.createElement('span');
+      description.textContent = doctrine.text;
+      button.append(title, description);
+      button.addEventListener('click', () => {
+        const result = chooseDoctrine(game, id);
+        if (!result.ok) return notify(result.message);
+        nodes['doctrine-dialog'].close();
+        persist();
+        paintUi();
+        if (game.level + 1 < LEVELS.length) changeLevel(game.level + 1);
+        else notify('Доктрина добавлена в кампанию.');
+      });
+      return button;
+    }));
+  showDialog(nodes['doctrine-dialog']);
+}
+
 function requestRestart(level = game.level) {
+  if (game.doctrineReward) {
+    showDoctrineDialog();
+    return;
+  }
   pendingLevel = level;
   const sameLevel = level === game.level;
   setText(nodes['restart-title'], sameLevel ? 'Начать карту заново?' : 'Перейти на другую карту?');
@@ -243,6 +279,10 @@ function changeLevel(level) {
 
 function controlWave() {
   if (game.phase === 'won') {
+    if (game.doctrineReward) {
+      showDoctrineDialog();
+      return;
+    }
     if (game.level + 1 < LEVELS.length) changeLevel(game.level + 1);
     else openMaps();
     return;
@@ -285,10 +325,10 @@ function paintForecast() {
     nodes['wave-forecast'].replaceChildren(...chips);
   }
   setText(nodes['forecast-title'], inBattle ? 'Состав волны' : finished ? 'Итог боя' : 'Следующая волна');
-  const total = finished ? 0 : batch.reduce((sum, [, amount]) => sum + amount, 0);
+  const total = finished ? 0 : inBattle ? game.battle.total : batch.reduce((sum, [, amount]) => sum + amount, 0);
   setText(nodes['forecast-count'], inBattle ? `${game.battle.defeated + game.battle.escaped}/${total}` : total ? String(total) : '');
   setText(nodes['supply-amount'], finished ? (game.lastBonus ? `+${game.lastBonus}` : '—')
-    : `+${inBattle ? game.battle.bonus : supplyBonus(game.gold)}`);
+    : `+${inBattle ? game.battle.bonus : supplyBonus(game.gold, game.doctrines)}`);
 }
 
 function paintBattleControls() {
@@ -306,7 +346,10 @@ function paintBattleControls() {
     const next = LEVELS[game.level + 1];
     title = next ? 'Карта пройдена' : 'Кампания пройдена';
     note = next ? `Открыта карта «${next.name}»${game.level === 0 ? ' и башня «Тесла»' : ''}.` : 'Все рубежи удержаны.';
-    action = next ? 'Следующая карта →' : 'Карты кампании';
+    if (game.doctrineReward) {
+      note = 'Рубеж укреплён. Выбери постоянное улучшение перед следующей картой.';
+      action = 'Выбрать улучшение →';
+    } else action = next ? 'Следующая карта →' : 'Карты кампании';
   }
   if (game.phase === 'lost') {
     title = 'База пала';
